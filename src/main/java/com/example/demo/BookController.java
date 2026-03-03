@@ -4,8 +4,10 @@ import com.example.demo.db.Book;
 import com.example.demo.db.BookRepository;
 import com.example.demo.google.GoogleBook;
 import com.example.demo.google.GoogleBookService;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -29,5 +31,27 @@ public class BookController {
                                         @RequestParam(value = "maxResults", required = false) Integer maxResults,
                                         @RequestParam(value = "startIndex", required = false) Integer startIndex) {
         return googleBookService.searchBooks(query, maxResults, startIndex);
+    }
+
+    @PostMapping("/books/{googleId}")
+    public ResponseEntity<Book> addBookByGoogleId(@PathVariable("googleId") String googleId) {
+        GoogleBook.Item item = googleBookService.getVolumeById(googleId);
+        if (item == null || item.volumeInfo() == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        String id = item.id();
+        String title = item.volumeInfo().title();
+        List<String> authors = item.volumeInfo().authors();
+        String author = (authors != null && !authors.isEmpty()) ? authors.get(0) : null;
+        Integer pageCount = item.volumeInfo().pageCount();
+
+        if (id == null || title == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        Book book = new Book(id, title, author, pageCount);
+        Book saved = bookRepository.save(book);
+        return ResponseEntity.created(URI.create("/books/" + saved.getId())).body(saved);
     }
 }
